@@ -1,9 +1,12 @@
 const FILE_ANCHOR = /^diff-([0-9a-f]{64})$/;
 const INVISIBLE = /[​-‏‪-‮⁠﻿]/g;
 const CLICK_DELAY_MS = 150;
+const MARKED_KEY = 'github-auto-viewed:marked:';
 
 const hashes = new Map();
 let settings = { patterns: '', auto: false };
+let loadedPage = null;
+let loadSnapshot = null;
 let handled = new Set();
 let handledPage = '';
 let queue = Promise.resolve();
@@ -14,6 +17,19 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function pullRequestPath() {
   return location.pathname.match(/^\/[^/]+\/[^/]+\/pull\/\d+(?=\/(?:files|changes)\b)/)?.[0] ?? null;
+}
+
+function readMarked(page) {
+  try {
+    return JSON.parse(sessionStorage.getItem(MARKED_KEY + page)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function writeMarked(page, ids) {
+  if (ids.length) sessionStorage.setItem(MARKED_KEY + page, JSON.stringify(ids));
+  else sessionStorage.removeItem(MARKED_KEY + page);
 }
 
 async function loadSettings() {
@@ -83,6 +99,9 @@ function findViewedControl(container) {
 async function markMatching(source) {
   await loadSettings();
   const page = pullRequestPath();
+  if (source === 'auto' && (!loadSnapshot?.auto || !settings.auto || loadSnapshot.page !== page)) {
+    return { files: 0, matched: [], marked: [] };
+  }
   const result = { files: 0, matched: [], marked: [] };
   if (!page) return result;
 
@@ -91,7 +110,7 @@ async function markMatching(source) {
     handledPage = page;
   }
 
-  const rules = GlobMatcher.compile(settings.patterns);
+  const rules = GlobMatcher.compile(source === 'auto' ? loadSnapshot.patterns : settings.patterns);
   if (!rules.length) return result;
 
   for (const container of document.querySelectorAll('[id^="diff-"]')) {
@@ -112,14 +131,68 @@ async function markMatching(source) {
     if (isViewed(control) !== false) continue;
     control.click();
     result.marked.push(path);
+    writeMarked(page, [...new Set([...readMarked(page), container.id])]);
     await sleep(CLICK_DELAY_MS);
   }
 
   return result;
 }
 
-function enqueue(source) {
-  queue = queue.then(() => markMatching(source)).catch((error) => {
+async function unmarkUnmatched({ dryRun }) {
+  await loadSettings();
+  const page = pullRequestPath();
+  const result = { unmatched: 0, unmarked: 0 };
+  if (!page) return result;
+
+  const rules = GlobMatcher.compile(settings.patterns);
+  const unmarkedIds = new Set();
+  for (const container of document.querySelectorAll('[id^="diff-"]')) {
+    const hash = container.id.match(FILE_ANCHOR)?.[1];
+    const control = hash && findViewedControl(container);
+    if (!control || isViewed(control) !== true) continue;
+
+    const path = await resolvePath(container, hash);
+    if (!path || GlobMatcher.matches(rules, path)) continue;
+    result.unmatched++;
+    if (dryRun) continue;
+
+    control.click();
+    unmarkedIds.add(container.id);
+    result.unmarked++;
+    await sleep(CLICK_DELAY_MS);
+  }
+
+  writeMarked(page, readMarked(page).filter((id) => !unmarkedIds.has(id)));
+  return result;
+}
+
+async function unmarkOwn() {
+  const page = pullRequestPath();
+  const result = { unmarked: 0, remaining: 0 };
+  if (!page) return result;
+
+  const remaining = [];
+  for (const id of readMarked(page)) {
+    const container = document.getElementById(id);
+    const control = container && findViewedControl(container);
+    if (!control) {
+      remaining.push(id);
+      continue;
+    }
+    handled.add(id);
+    if (isViewed(control) !== true) continue;
+    control.click();
+    result.unmarked++;
+    await sleep(CLICK_DELAY_MS);
+  }
+
+  writeMarked(page, remaining);
+  result.remaining = remaining.length;
+  return result;
+}
+
+function enqueue(task) {
+  queue = queue.then(task).catch((error) => {
     console.error('[GitHub Auto Viewed]', error);
     return { files: 0, matched: [], marked: [], error: String(error) };
   });
@@ -129,34 +202,56 @@ function enqueue(source) {
 function scheduleAuto() {
   if (autoPending) return;
   autoPending = true;
-  enqueue('auto').finally(() => {
+  enqueue(() => markMatching('auto')).finally(() => {
     autoPending = false;
   });
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== 'mark') return false;
-  if (!pullRequestPath()) {
+  const page = pullRequestPath();
+  const tasks = {
+    mark: () => markMatching('manual'),
+    undo: unmarkOwn,
+    'count-unmatched': () => unmarkUnmatched({ dryRun: true }),
+    'unmark-unmatched': () => unmarkUnmatched({ dryRun: false }),
+  };
+  if (message?.type !== 'status' && !tasks[message?.type]) return false;
+  if (!page) {
     sendResponse({ error: 'not-pull-request' });
     return false;
   }
-  enqueue('manual').then(sendResponse);
+  if (message.type === 'status') {
+    sendResponse({ ownMarked: readMarked(page).length });
+    return false;
+  }
+  enqueue(tasks[message.type]).then((result) => sendResponse({ ...result, ownMarked: readMarked(page).length }));
   return true;
 });
 
-chrome.storage.onChanged.addListener(async (_changes, area) => {
-  if (area !== 'sync') return;
+// Automatic marking uses the settings captured when the files page loaded, so saving patterns
+// never acts on a page that is already open. Turning it off still applies immediately.
+async function onPageChange() {
+  const page = pullRequestPath();
+  if (page === loadedPage) return;
+  loadedPage = page;
+  loadSnapshot = null;
+  if (!page) return;
   await loadSettings();
-  if (settings.auto && pullRequestPath()) scheduleAuto();
+  if (pullRequestPath() !== page) return;
+  loadSnapshot = { page, auto: settings.auto, patterns: settings.patterns };
+  if (loadSnapshot.auto) scheduleAuto();
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && changes.auto) settings.auto = changes.auto.newValue;
 });
 
 new MutationObserver(() => {
-  if (!settings.auto || !pullRequestPath()) return;
   clearTimeout(observerTimer);
-  observerTimer = setTimeout(scheduleAuto, 300);
+  observerTimer = setTimeout(() => {
+    if (pullRequestPath() !== loadedPage) onPageChange();
+    else if (loadSnapshot?.auto && settings.auto) scheduleAuto();
+  }, 300);
 }).observe(document.body, { childList: true, subtree: true });
 
-(async () => {
-  await loadSettings();
-  if (settings.auto && pullRequestPath()) scheduleAuto();
-})();
+onPageChange();

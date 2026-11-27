@@ -14,12 +14,12 @@ You need to be signed in to GitHub, because GitHub only shows the **Viewed** che
 
 ## Usage
 
-Click the extension icon and enter your patterns, one per line. They save as you type and sync across your Chrome profiles.
+Click the extension icon and enter your patterns, one per line. Click **Save patterns** (or press ⌘+Enter / Ctrl+Enter) to apply them. Patterns sync across your Chrome profiles. Edits you haven't saved never affect a pull request, so a half-typed pattern like `*` can't mark everything.
 
-- **Mark matching files now** marks every matching file on the open pull request and lists what it marked.
-- **Mark automatically when a pull request's files load** marks matching files as the page loads them, including files that load later on large pull requests. If you uncheck a file yourself, it stays unchecked for that pull request.
-
-The extension only marks files as viewed. It never unmarks them.
+- **Mark matching files now** saves your patterns, marks every matching file on the open pull request, and lists what it marked.
+- **Mark automatically when a pull request's files load** marks matching files when you open a pull request's files page, including files that load later on large pull requests. It uses the patterns that were saved when the page loaded: saving new patterns, or turning this on, never acts on a page that is already open, and takes effect the next time a files page loads. Turning it off stops it immediately. If you uncheck a file yourself, it stays unchecked for that pull request.
+- **Unmark files marked by this extension** appears when the extension has marked files on the open pull request. It unmarks only the files the extension marked in that tab, leaving files you marked yourself alone.
+- **Unmark viewed files that don't match** saves your patterns, then unmarks every viewed file on the page whose path doesn't match them, including files you marked yourself. The first click shows how many files that is; click again within a few seconds to confirm. Use it to recover after a pattern that was too broad.
 
 ## Patterns
 

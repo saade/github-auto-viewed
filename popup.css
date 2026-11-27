@@ -10,6 +10,8 @@
   --accent-fg: #ffffff;
   --focus: #0969da;
   --danger: #d1242f;
+  --attention: #9a6700;
+  --secondary-hover: #eff2f5;
   --radius: 6px;
 }
 
@@ -24,6 +26,8 @@
     --accent-hover: #29903b;
     --focus: #4493f8;
     --danger: #f85149;
+    --attention: #d29922;
+    --secondary-hover: #212830;
   }
 }
 
@@ -134,8 +138,65 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+button.secondary {
+  border-color: var(--border);
+  background: var(--field-bg);
+  color: var(--fg);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--secondary-hover);
+}
+
+button.tertiary {
+  align-self: center;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+button.tertiary:hover:not(:disabled) {
+  background: none;
+  color: var(--fg);
+}
+
+button.tertiary[data-confirm] {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+button[hidden] {
+  display: none;
+}
+
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: -4px;
+}
+
+.save-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.save-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.save-state.dirty {
+  color: var(--attention);
 }
 
 button:disabled {

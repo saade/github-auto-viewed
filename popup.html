@@ -15,6 +15,11 @@
     </label>
     <textarea id="patterns" rows="6" spellcheck="false" placeholder="*Test.php&#10;tests/**&#10;*.{lock,snap}"></textarea>
 
+    <div class="save-row">
+      <button type="button" id="save" class="secondary" disabled>Save patterns</button>
+      <span id="save-state" class="save-state"></span>
+    </div>
+
     <details class="syntax">
       <summary>Pattern syntax</summary>
       <dl>
@@ -34,6 +39,9 @@
     <button type="button" id="run">Mark matching files now</button>
 
     <div id="status" role="status" aria-live="polite"></div>
+
+    <button type="button" id="undo" class="secondary" hidden></button>
+    <button type="button" id="unmark-unmatched" class="tertiary">Unmark viewed files that don't match</button>
   </main>
   <script src="glob.js"></script>
   <script src="popup.js"></script>
