@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GitHub Auto Viewed</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Mark files as viewed</h1>
+
+    <label class="field" for="patterns">
+      <span class="field-label">Patterns</span>
+      <span class="field-hint">One per line. Lines starting with # are ignored.</span>
+    </label>
+    <textarea id="patterns" rows="6" spellcheck="false" placeholder="*Test.php&#10;tests/**&#10;*.{lock,snap}"></textarea>
+
+    <details class="syntax">
+      <summary>Pattern syntax</summary>
+      <dl>
+        <dt><code>*</code></dt><dd>Any characters except <code>/</code></dd>
+        <dt><code>**</code></dt><dd>Any characters, across folders</dd>
+        <dt><code>?</code></dt><dd>One character except <code>/</code></dd>
+        <dt><code>{a,b}</code></dt><dd>Either <code>a</code> or <code>b</code></dd>
+      </dl>
+      <p>Patterns without a <code>/</code> match the file name in any folder. Patterns with a <code>/</code> match the full path from the repository root. A trailing <code>/</code> matches everything in that folder.</p>
+    </details>
+
+    <label class="checkbox">
+      <input type="checkbox" id="auto">
+      <span>Mark automatically when a pull request's files load</span>
+    </label>
+
+    <button type="button" id="run">Mark matching files now</button>
+
+    <div id="status" role="status" aria-live="polite"></div>
+  </main>
+  <script src="glob.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

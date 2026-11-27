@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "GitHub Auto Viewed",
+  "version": "1.0.0",
+  "description": "Mark pull request files as viewed when their paths match wildcard patterns like *Test.php.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Mark matching files as viewed",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["glob.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
