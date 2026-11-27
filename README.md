@@ -54,6 +54,15 @@ The extension runs on `github.com` pages and only acts on a pull request's **Fil
 
 Nothing is sent anywhere. The extension makes no network requests of its own.
 
+## Releasing
+
+1. Push your changes to `main`.
+2. On GitHub, open **Actions** > **Release** > **Run workflow**, enter the version (for example `1.2.0`) and run it. From a terminal: `gh workflow run release.yml -f version=1.2.0`.
+3. The workflow checks that the version is new and not lower than the current one, sets it in `manifest.json` (a `chore: release v1.2.0` commit by `github-actions[bot]`, only if the version changed), tags `v1.2.0`, builds the store zip, and publishes a GitHub release with the zip attached and notes generated from the commits.
+4. Download the zip from the release and upload it in the Chrome Web Store developer dashboard (**Package** > **Upload new package**), then submit it for review.
+
+Only extension files go into the zip: anything marked `export-ignore` in `.gitattributes` (docs and CI config) is left out.
+
 ## Files
 
 | File | Purpose |
@@ -61,4 +70,5 @@ Nothing is sent anywhere. The extension makes no network requests of its own.
 | `manifest.json` | Extension manifest (Manifest V3) |
 | `glob.js` | Wildcard pattern matcher, shared by the popup and content script |
 | `content.js` | Finds matching files on the page and marks them as viewed |
-| `popup.html`, `popup.css`, `popup.js` | Settings and the **Mark matching files now** button |
+| `popup.html`, `popup.css`, `popup.js` | Settings, and the buttons that mark and unmark files |
+| `.github/workflows/release.yml` | Release workflow: sets the version, tags, and publishes a GitHub release with the zip |

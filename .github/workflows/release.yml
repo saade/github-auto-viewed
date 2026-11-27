@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, like 1.2.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      TAG: v${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check the version
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Run this workflow on main."
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Version must look like 1.2.0."
+          ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || fail "$TAG already exists."
+          current=$(jq -r .version manifest.json)
+          [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$VERSION" ] || fail "$VERSION is lower than the current version $current."
+
+      - name: Set the version, commit and tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          perl -pi -e 's/("version": *")[^"]*"/${1}$ENV{VERSION}"/' manifest.json
+          if ! git diff --quiet manifest.json; then
+            git commit -q -m "chore: release $TAG" manifest.json
+            git push origin HEAD:main
+          fi
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "$TAG"
+
+      # GitHub's own "Source code" zip nests everything in a folder; the store needs manifest.json at the root.
+      - name: Build the store zip
+        run: git archive --format=zip -o "github-auto-viewed-$VERSION.zip" HEAD
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" "github-auto-viewed-$VERSION.zip" --title "$TAG" --generate-notes --verify-tag
